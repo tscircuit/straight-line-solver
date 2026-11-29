@@ -1,6 +1,9 @@
 import type { TraceProblem } from "../types"
-import type { TraceState } from "./types"
+import { getSegmentObstaclePenetration } from "./getSegmentObstaclePenetration"
 import { segSegDistSq } from "./segSegDistSq"
+import type { TraceState } from "./types"
+
+type XY = { x: number; y: number }
 
 export const calculateCost = ({
   traces,
@@ -17,9 +20,10 @@ export const calculateCost = ({
 
   for (let i = 0; i < traces.length; i++) {
     const t1 = traces[i]
-    const segs1 = t1.points
-      .slice(0, -1)
-      .map((p, idx) => [p, t1.points[idx + 1]])
+    const segs1: Array<[XY, XY]> = []
+    for (let idx = 0; idx < t1.points.length - 1; idx++) {
+      segs1.push([t1.points[idx], t1.points[idx + 1]])
+    }
 
     for (let k = 1; k < t1.points.length - 1; k++) {
       const p = t1.points[k]
@@ -36,9 +40,10 @@ export const calculateCost = ({
       const t2 = traces[j]
       if (t1.networkId && t2.networkId && t1.networkId === t2.networkId)
         continue
-      const segs2 = t2.points
-        .slice(0, -1)
-        .map((p, idx) => [p, t2.points[idx + 1]])
+      const segs2: Array<[XY, XY]> = []
+      for (let idx = 0; idx < t2.points.length - 1; idx++) {
+        segs2.push([t2.points[idx], t2.points[idx + 1]])
+      }
 
       for (const [s1a, s1b] of segs1) {
         for (const [s2a, s2b] of segs2) {
@@ -53,25 +58,41 @@ export const calculateCost = ({
     }
 
     for (const obstacle of problem.obstacles) {
-      const obsSegs = [
-        [
-          { x: obstacle.minX, y: obstacle.minY },
-          { x: obstacle.maxX, y: obstacle.minY },
-        ],
-        [
-          { x: obstacle.maxX, y: obstacle.minY },
-          { x: obstacle.maxX, y: obstacle.maxY },
-        ],
-        [
-          { x: obstacle.maxX, y: obstacle.maxY },
-          { x: obstacle.minX, y: obstacle.maxY },
-        ],
-        [
-          { x: obstacle.minX, y: obstacle.maxY },
-          { x: obstacle.minX, y: obstacle.minY },
-        ],
-      ] as const
+      if (
+        t1.networkId &&
+        obstacle.networkId &&
+        t1.networkId === obstacle.networkId
+      ) {
+        continue
+      }
+      const obsSegs: ReadonlyArray<readonly [XY, XY]> =
+        obstacle.outerSegments ?? [
+          [
+            { x: obstacle.minX, y: obstacle.minY },
+            { x: obstacle.maxX, y: obstacle.minY },
+          ],
+          [
+            { x: obstacle.maxX, y: obstacle.minY },
+            { x: obstacle.maxX, y: obstacle.maxY },
+          ],
+          [
+            { x: obstacle.maxX, y: obstacle.maxY },
+            { x: obstacle.minX, y: obstacle.maxY },
+          ],
+          [
+            { x: obstacle.minX, y: obstacle.maxY },
+            { x: obstacle.minX, y: obstacle.minY },
+          ],
+        ]
       for (const [s1a, s1b] of segs1) {
+        const penetration = getSegmentObstaclePenetration({
+          segmentStart: s1a,
+          segmentEnd: s1b,
+          obstacle,
+        })
+        if (penetration > 0) {
+          total += 1000000 + penetration * 10000
+        }
         for (const [o1, o2] of obsSegs) {
           const d2 = segSegDistSq(s1a, s1b, o1, o2)
           if (d2 < oSpacingSq) total += (oSpacingSq - d2) * 100

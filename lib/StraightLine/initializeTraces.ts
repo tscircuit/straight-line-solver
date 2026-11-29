@@ -21,7 +21,7 @@ export const initializeTraces = ({
         uBend: 1,
       })
       const cost1 = calculateCost({
-        traces: [{ points: points1, d: 0, uBend: 1 }],
+        traces: [{ points: points1, d: 0, uBend: 1, networkId: wp.networkId }],
         problem,
       })
       const points2 = getDouble45Path({
@@ -31,7 +31,7 @@ export const initializeTraces = ({
         uBend: -1,
       })
       const cost2 = calculateCost({
-        traces: [{ points: points2, d: 0, uBend: -1 }],
+        traces: [{ points: points2, d: 0, uBend: -1, networkId: wp.networkId }],
         problem,
       })
       const uBend = cost1 < cost2 ? 1 : -1
